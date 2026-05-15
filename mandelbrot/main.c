@@ -3,8 +3,9 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <xcb/xcb.h>
-#include <X11/Xlib.h>
+#include "../screen_utils.h"
 #include "../screenset.h"
+#include <stdio.h>
 
 void update_pixmap(ScreenSet ss, double x_start, double x_stop, double y_start, double y_stop,
                    uint8_t* buffer, uint32_t bytes_per_row, double* x_l,
@@ -64,11 +65,11 @@ void update_pixmap(ScreenSet ss, double x_start, double x_stop, double y_start, 
 
 
 int main() {
-    Display *dfpy = XOpenDisplay(NULL);
-    Screen *scr = DefaultScreenOfDisplay(XOpenDisplay(NULL));
+    int w, h;
+    get_resolution(&w, &h);
     ScreenSet ss;
 
-    int smol_dim = XWidthOfScreen(scr) < XHeightOfScreen(scr) ? XWidthOfScreen(scr) : XHeightOfScreen(scr);
+    int smol_dim = w < h ? w : h;
     ss.width = smol_dim;
     ss.height = smol_dim;
 

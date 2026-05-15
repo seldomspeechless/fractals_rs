@@ -6,6 +6,7 @@
 #include <xcb/xcb.h>
 #include <X11/Xlib.h>
 #include "../screenset.h"
+#include "../screen_utils.h"
 
 void save_frame(ScreenSet ss, uint8_t* buffer, uint32_t bytes_per_row) {
 	FILE* f = fopen("burning_ship.ppm", "wb");
@@ -79,11 +80,11 @@ void update_pixmap(ScreenSet ss, double x_start, double x_stop, double y_start, 
 }
 
 int main() {
-    Display *dfpy = XOpenDisplay(NULL);
-    Screen *scr = DefaultScreenOfDisplay(XOpenDisplay(NULL));
+    int w, h;
+    get_resolution(&w, &h);
     ScreenSet ss;
 
-    int smol_dim = XWidthOfScreen(scr) < XHeightOfScreen(scr) ? XWidthOfScreen(scr) : XHeightOfScreen(scr);
+    int smol_dim = w < h ? w : h;
     ss.width = smol_dim;
     ss.height = smol_dim;
 

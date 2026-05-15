@@ -1,5 +1,4 @@
 #include <complex.h>
-#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,6 +6,7 @@
 #include <xcb/xcb.h>
 #include <X11/Xlib.h>
 #include "../screenset.h"
+#include "../screen_utils.h"
 
 #define MAX_ITER 100
 
@@ -102,11 +102,11 @@ void update_pixmap(double x_start, double x_stop, double y_start, double y_stop,
 }
 
 int main() {
-    Display *dfpy = XOpenDisplay(NULL);
-    Screen *scr = DefaultScreenOfDisplay(XOpenDisplay(NULL));
+    int w, h;
+    get_resolution(&w, &h);
     ScreenSet ss;
 
-    int smol_dim = XWidthOfScreen(scr) < XHeightOfScreen(scr) ? XWidthOfScreen(scr) : XHeightOfScreen(scr);
+    int smol_dim = w < h ? w : h;
     ss.width = smol_dim;
     ss.height = smol_dim;
 
