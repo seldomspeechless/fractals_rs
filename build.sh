@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 
-FLAGS="-lm -lxcb"
+FLAGS="-lm -lxcb -lX11"
 
 cd burning_ship
-gcc main.c -o bship $FLAGS
+gcc $FLAGS main.c -o bship
 mv bship ..
 
 cd ../mandelbrot
-gcc main.c -o mbrot $FLAGS
+gcc $FLAGS main.c -o mbrot
 mv mbrot ..
 
 cd ..

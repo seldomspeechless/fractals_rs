@@ -4,16 +4,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <xcb/xcb.h>
+#include <X11/Xlib.h>
+#include "../screenset.h"
 
-#define WIDTH  1920
-#define HEIGHT 1920
-
-void save_frame(uint8_t* buffer, uint32_t bytes_per_row) {
+void save_frame(ScreenSet ss, uint8_t* buffer, uint32_t bytes_per_row) {
 	FILE* f = fopen("burning_ship.ppm", "wb");
-	fprintf(f, "P6\n%d %d\n255\n", WIDTH, HEIGHT);
+	fprintf(f, "P6\n%d %d\n255\n", ss.width, ss.height);
 
-	for (uint32_t y = 0; y < HEIGHT; y++) {
-		for (uint32_t x = 0; x < WIDTH; x++) {
+	for (uint32_t y = 0; y < ss.height; y++) {
+		for (uint32_t x = 0; x < ss.width; x++) {
 			uint32_t offset = x * 4 + y * bytes_per_row;
 
 			uint8_t r = buffer[offset + 2];
@@ -29,26 +28,25 @@ void save_frame(uint8_t* buffer, uint32_t bytes_per_row) {
 	fclose(f);
 }
 
-
-void update_pixmap(double x_start, double x_stop, double y_start, double y_stop,
+void update_pixmap(ScreenSet ss, double x_start, double x_stop, double y_start, double y_stop,
                    uint8_t* buffer, uint32_t bytes_per_row, double* x_l,
                    double* y_l) {
-	double x_step = (x_stop - x_start) / (double)(WIDTH - 1);
-	double y_step = (y_stop - y_start) / (double)(HEIGHT - 1);
+	double x_step = (x_stop - x_start) / (double)(ss.width - 1);
+	double y_step = (y_stop - y_start) / (double)(ss.height - 1);
 
 
 	x_l[0] = x_start;
-	for (uint32_t i = 1; i < WIDTH; i++) {
+	for (uint32_t i = 1; i < ss.width; i++) {
 		x_l[i] = x_l[i - 1] + x_step;
 	}
 
 	y_l[0] = y_start;
-	for (uint32_t i = 1; i < HEIGHT; i++) {
+	for (uint32_t i = 1; i < ss.height; i++) {
 		y_l[i] = y_l[i - 1] + y_step;
 	}
 
-	for (uint32_t y = 0; y < HEIGHT; y++) {
-		for (uint32_t x = 0; x < WIDTH; x++) {
+	for (uint32_t y = 0; y < ss.height; y++) {
+		for (uint32_t x = 0; x < ss.width; x++) {
 			double complex c = x_l[x] + y_l[y] * I;
 
 			double zx = 0;
@@ -80,8 +78,15 @@ void update_pixmap(double x_start, double x_stop, double y_start, double y_stop,
 	}
 }
 
-
 int main() {
+    Display *dfpy = XOpenDisplay(NULL);
+    Screen *scr = DefaultScreenOfDisplay(XOpenDisplay(NULL));
+    ScreenSet ss;
+
+    int smol_dim = XWidthOfScreen(scr) < XHeightOfScreen(scr) ? XWidthOfScreen(scr) : XHeightOfScreen(scr);
+    ss.width = smol_dim;
+    ss.height = smol_dim;
+
 	xcb_connection_t* conn = xcb_connect(NULL, NULL);
 	xcb_screen_t* screen = xcb_setup_roots_iterator(xcb_get_setup(conn)).data;
 
@@ -94,7 +99,7 @@ int main() {
 	                                              XCB_EVENT_MASK_BUTTON_PRESS};
 
 	xcb_create_window(conn, XCB_COPY_FROM_PARENT, window, screen->root, 0, 0,
-	                  WIDTH, HEIGHT, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT,
+	                  ss.width, ss.height, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT,
 	                  screen->root_visual, mask, values);
 
 	xcb_map_window(conn, window);
@@ -113,8 +118,8 @@ int main() {
 
 	xcb_flush(conn);
 
-	uint32_t bytes_per_row = WIDTH * 4;
-	uint32_t total_bytes = HEIGHT * bytes_per_row;
+	uint32_t bytes_per_row = ss.width * 4;
+	uint32_t total_bytes = ss.height * bytes_per_row;
 
 	uint8_t* buffer = malloc(total_bytes);
 	if (buffer == NULL) {
@@ -124,8 +129,7 @@ int main() {
 	}
 
 	xcb_pixmap_t pixmap = xcb_generate_id(conn);
-	xcb_create_pixmap(conn, screen->root_depth, pixmap, window, WIDTH, HEIGHT);
-
+	xcb_create_pixmap(conn, screen->root_depth, pixmap, window, ss.width, ss.height);
 
 	double x_start = -2;
 	double x_stop = 1;
@@ -133,14 +137,14 @@ int main() {
 	double y_start = -2;
 	double y_stop = 1;
 
-	double* x_l = malloc(sizeof(double) * WIDTH);
+	double* x_l = malloc(sizeof(double) * ss.width);
 	if (x_l == NULL) {
 		xcb_free_gc(conn, gc);
 		xcb_disconnect(conn);
 		free(buffer);
 		return 0;
 	}
-	double* y_l = malloc(sizeof(double) * HEIGHT);
+	double* y_l = malloc(sizeof(double) * ss.height);
 	if (y_l == NULL) {
 		xcb_free_gc(conn, gc);
 		xcb_disconnect(conn);
@@ -164,10 +168,9 @@ int main() {
 			switch (event->response_type & ~0x80) {
 				case XCB_EXPOSE:
 					xcb_put_image(conn, XCB_IMAGE_FORMAT_Z_PIXMAP, pixmap, gc,
-					              WIDTH, HEIGHT, 0, 0, 0, screen->root_depth,
+					              ss.width, ss.height, 0, 0, 0, screen->root_depth,
 					              total_bytes, buffer);
-					xcb_copy_area(conn, pixmap, window, gc, 0, 0, 0, 0, WIDTH,
-					              HEIGHT);
+					xcb_copy_area(conn, pixmap, window, gc, 0, 0, 0, 0, ss.width, ss.height);
 					xcb_flush(conn);
 					break;
 				case XCB_KEY_PRESS: {
@@ -206,7 +209,7 @@ int main() {
 							break;
 						case 27:
 							// R key
-							save_frame(buffer, bytes_per_row);
+							save_frame(ss, buffer, bytes_per_row);
 							printf("PPM Image saved\n");
 							break;
 						default:
@@ -222,12 +225,11 @@ int main() {
 					x = env->event_x;
 					y = env->event_y;
 
-
 					if (env->detail == 1) {
 						cx = x_start +
-						     (double)x / (WIDTH - 1) * (x_stop - x_start);
+						     (double)x / (ss.width - 1) * (x_stop - x_start);
 						cy = y_start +
-						     (double)y / (HEIGHT - 1) * (y_stop - y_start);
+						     (double)y / (ss.height - 1) * (y_stop - y_start);
 
 						double zoom = 0.3;
 
@@ -239,7 +241,6 @@ int main() {
 
 						y_start = cy - height / 2;
 						y_stop = cy + height / 2;
-
 
 					} else {
 						x_start = -2;
@@ -255,12 +256,12 @@ int main() {
 		}
 
 		if (redraw) {
-			update_pixmap(x_start, x_stop, y_start, y_stop, buffer,
+			update_pixmap(ss, x_start, x_stop, y_start, y_stop, buffer,
 			              bytes_per_row, x_l, y_l);
-			xcb_put_image(conn, XCB_IMAGE_FORMAT_Z_PIXMAP, pixmap, gc, WIDTH,
-			              HEIGHT, 0, 0, 0, screen->root_depth, total_bytes,
+			xcb_put_image(conn, XCB_IMAGE_FORMAT_Z_PIXMAP, pixmap, gc, ss.width,
+			              ss.height, 0, 0, 0, screen->root_depth, total_bytes,
 			              buffer);
-			xcb_copy_area(conn, pixmap, window, gc, 0, 0, 0, 0, WIDTH, HEIGHT);
+			xcb_copy_area(conn, pixmap, window, gc, 0, 0, 0, 0, ss.width, ss.height);
 			xcb_flush(conn);
 			redraw = 0;
 		}

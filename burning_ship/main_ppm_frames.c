@@ -5,9 +5,9 @@
 #include <stdlib.h>
 #include <time.h>
 #include <xcb/xcb.h>
+#include <X11/Xlib.h>
+#include "../screenset.h"
 
-#define WIDTH    1920
-#define HEIGHT   1920
 #define MAX_ITER 100
 
 int RECORD = 0;
@@ -102,6 +102,14 @@ void update_pixmap(double x_start, double x_stop, double y_start, double y_stop,
 }
 
 int main() {
+    Display *dfpy = XOpenDisplay(NULL);
+    Screen *scr = DefaultScreenOfDisplay(XOpenDisplay(NULL));
+    ScreenSet ss;
+
+    int smol_dim = XWidthOfScreen(scr) < XHeightOfScreen(scr) ? XWidthOfScreen(scr) : XHeightOfScreen(scr);
+    ss.width = smol_dim;
+    ss.height = smol_dim;
+
 	xcb_connection_t* conn = xcb_connect(NULL, NULL);
 	xcb_screen_t* screen = xcb_setup_roots_iterator(xcb_get_setup(conn)).data;
 
@@ -243,7 +251,7 @@ int main() {
 		uint64_t start2 = get_milis();
 
 		if (redraw) {
-			update_pixmap(x_start, x_stop, y_start, y_stop, buffer,
+			update_pixmap(ss, x_start, x_stop, y_start, y_stop, buffer,
 			              bytes_per_row, x_l, y_l);
 
 			xcb_put_image(conn, XCB_IMAGE_FORMAT_Z_PIXMAP, pixmap, gc, WIDTH,
